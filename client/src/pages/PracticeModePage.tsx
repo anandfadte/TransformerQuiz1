@@ -18,6 +18,8 @@ import { VisualExplanations } from '../components/VisualExplanations';
 import { useAppStore } from '../store/useAppStore';
 import { apiRequest } from '../utils/api';
 import { soundFx } from '../utils/sound';
+import { isStaticPagesMode } from '../utils/staticMode';
+import { getStaticPracticeQuestions, verifyStaticPracticeAnswer } from '../utils/staticPractice';
 
 interface PracticeQuestion {
   id: number;
@@ -65,11 +67,22 @@ export function PracticeModePage() {
   const [streak, setStreak] = useState(0);
   const [attempts, setAttempts] = useState<PracticeAttempt[]>([]);
   const [loading, setLoading] = useState(false);
+  const [usingStaticBank, setUsingStaticBank] = useState(isStaticPagesMode());
 
   useEffect(() => {
+    if (isStaticPagesMode()) {
+      const staticData = getStaticPracticeQuestions();
+      setTopics(staticData.topics);
+      setUsingStaticBank(true);
+      return;
+    }
     apiRequest<{ questions: PracticeQuestion[]; topics: string[] }>('/api/practice/questions')
       .then((res) => setTopics(res.topics))
-      .catch(() => undefined);
+      .catch(() => {
+        const staticData = getStaticPracticeQuestions();
+        setTopics(staticData.topics);
+        setUsingStaticBank(true);
+      });
   }, []);
 
   const currentQuestion = questions[currentIdx];
@@ -90,13 +103,22 @@ export function PracticeModePage() {
     try {
       let list = customQuestions;
       if (!list) {
-        const params = new URLSearchParams();
-        if (selectedTopic !== 'ALL') params.set('topic', selectedTopic);
-        if (selectedDifficulty !== 'ALL') params.set('difficulty', selectedDifficulty);
-        const res = await apiRequest<{ questions: PracticeQuestion[] }>(
-          `/api/practice/questions?${params.toString()}`
-        );
-        list = res.questions;
+        if (usingStaticBank || isStaticPagesMode()) {
+          list = getStaticPracticeQuestions(selectedTopic, selectedDifficulty).questions;
+        } else {
+          try {
+            const params = new URLSearchParams();
+            if (selectedTopic !== 'ALL') params.set('topic', selectedTopic);
+            if (selectedDifficulty !== 'ALL') params.set('difficulty', selectedDifficulty);
+            const res = await apiRequest<{ questions: PracticeQuestion[] }>(
+              `/api/practice/questions?${params.toString()}`
+            );
+            list = res.questions;
+          } catch {
+            setUsingStaticBank(true);
+            list = getStaticPracticeQuestions(selectedTopic, selectedDifficulty).questions;
+          }
+        }
       }
       if (!list.length) return;
       setQuestions(list);
@@ -122,20 +144,45 @@ export function PracticeModePage() {
 
     if (opts.optionKey) setSelectedKey(opts.optionKey);
 
-    const res = await apiRequest<{
+    let res: {
       isCorrect: boolean;
       correctOptionKey: 'A' | 'B' | 'C' | 'D';
       correctOptionText: string;
       explanation: string;
       visualType: string | null;
-    }>('/api/practice/verify', {
-      method: 'POST',
-      body: JSON.stringify({
+    };
+
+    if (usingStaticBank || isStaticPagesMode()) {
+      res = verifyStaticPracticeAnswer({
         questionId: currentQuestion.id,
         selectedOptionKey: opts.timeout ? undefined : opts.optionKey,
         activityPayload: opts.timeout ? undefined : opts.activityPayload,
-      }),
-    });
+      });
+    } else {
+      try {
+        res = await apiRequest<{
+          isCorrect: boolean;
+          correctOptionKey: 'A' | 'B' | 'C' | 'D';
+          correctOptionText: string;
+          explanation: string;
+          visualType: string | null;
+        }>('/api/practice/verify', {
+          method: 'POST',
+          body: JSON.stringify({
+            questionId: currentQuestion.id,
+            selectedOptionKey: opts.timeout ? undefined : opts.optionKey,
+            activityPayload: opts.timeout ? undefined : opts.activityPayload,
+          }),
+        });
+      } catch {
+        setUsingStaticBank(true);
+        res = verifyStaticPracticeAnswer({
+          questionId: currentQuestion.id,
+          selectedOptionKey: opts.timeout ? undefined : opts.optionKey,
+          activityPayload: opts.timeout ? undefined : opts.activityPayload,
+        });
+      }
+    }
 
     const isCorrect = !opts.timeout && res.isCorrect;
     let earned = 0;
@@ -192,6 +239,7 @@ export function PracticeModePage() {
             <div>
               <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/20 px-3 py-1 text-xs font-semibold text-indigo-200">
                 <BookOpen className="h-3.5 w-3.5" /> Individual Practice Mode
+                {usingStaticBank && ' · Static Mode'}
               </div>
               <h1 className="mt-2 font-display text-3xl font-bold text-white">
                 Practice at Your Own Pace

@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { useEffect, type ReactNode } from 'react';
+import { BrowserRouter, HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { NeuralBackground } from './components/NeuralBackground';
 import { TopNav } from './components/TopNav';
 import { HostDashboardPage } from './pages/HostDashboardPage';
@@ -11,6 +11,14 @@ import { ProjectorModePage } from './pages/ProjectorModePage';
 import { StudentJoinPage } from './pages/StudentJoinPage';
 import { StudentPlayPage } from './pages/StudentPlayPage';
 import { useAppStore } from './store/useAppStore';
+import { isStaticPagesMode } from './utils/staticMode';
+
+function AppRouter({ children }: { children: ReactNode }) {
+  if (isStaticPagesMode()) {
+    return <HashRouter>{children}</HashRouter>;
+  }
+  return <BrowserRouter>{children}</BrowserRouter>;
+}
 
 export function App() {
   const reducedMotion = useAppStore((s) => s.reducedMotion);
@@ -20,7 +28,7 @@ export function App() {
   }, [reducedMotion]);
 
   return (
-    <BrowserRouter>
+    <AppRouter>
       <div className="min-h-screen flex flex-col">
         <NeuralBackground />
         <TopNav />
@@ -38,7 +46,7 @@ export function App() {
           </Routes>
         </main>
       </div>
-    </BrowserRouter>
+    </AppRouter>
   );
 }
 

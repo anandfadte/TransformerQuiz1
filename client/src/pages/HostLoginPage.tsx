@@ -1,8 +1,9 @@
 import { FormEvent, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { GraduationCap, Loader2, Lock, User } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { BookOpen, GraduationCap, Loader2, Lock, Sparkles, User } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { apiRequest } from '../utils/api';
+import { isStaticPagesMode } from '../utils/staticMode';
 
 export function HostLoginPage() {
   const navigate = useNavigate();
@@ -46,6 +47,28 @@ export function HostLoginPage() {
             Authenticate to host quizzes, manage the question bank, and view classroom analytics.
           </p>
         </div>
+
+        {isStaticPagesMode() && (
+          <div className="rounded-2xl border border-amber-400/40 bg-amber-500/10 p-4 space-y-3 text-xs text-amber-100">
+            <p className="leading-relaxed">
+              <strong>Static GitHub Pages Mode:</strong> Professor Host authentication and live Socket.IO rooms require the Node.js + SQLite server (<code>npm start</code>). Use Practice Mode and the 7 Visual Simulations directly here without a backend:
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                to="/practice"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-500/20 border border-cyan-400/40 px-3 py-1.5 font-semibold text-cyan-200 hover:bg-cyan-500/30"
+              >
+                <BookOpen className="h-3.5 w-3.5" /> Open Practice Mode
+              </Link>
+              <Link
+                to="/playground"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-purple-500/20 border border-purple-400/40 px-3 py-1.5 font-semibold text-purple-200 hover:bg-purple-500/30"
+              >
+                <Sparkles className="h-3.5 w-3.5" /> Open AI Playground
+              </Link>
+            </div>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
